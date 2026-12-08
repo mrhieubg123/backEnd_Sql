@@ -3,8 +3,8 @@ const cron = require("node-cron");
 const nodemailer = require("nodemailer");
 const oracledb = require("oracledb");
 const fs = require("fs");
+const { isIP } = require("net");
 const ExcelJS = require("exceljs");
-const { checkServerIdentity } = require("tls");
 const XlsxPopulate = require("xlsx-populate");
 const path = require("path");
 const TIMEZONE = process.env.TZ || "Asia/Ho_Chi_Minh";
@@ -39,14 +39,20 @@ const MAIL_RATE = {
 };
 // ---------- Mailer ----------
 function createTransporter() {
+  const smtpHost = process.env.SMTP_HOST;
+  const configuredServername = process.env.SMTP_SERVERNAME?.trim();
+  const servername = configuredServername || smtpHost;
   const tls = {
-    servername: process.env.SMTP_SERVERNAME || process.env.SMTP_HOST,
     minVersion: "TLSv1.2",
     rejectUnauthorized: false,
     checkServerIdentity: () => undefined,
   };
+  // Node.js rejects an IP address in TLS servername (SNI). Only set it when
+  // the configured SMTP server name is a DNS hostname.
+  if (servername && !isIP(servername)) tls.servername = servername;
+
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
+    host: smtpHost,
     port: Number(process.env.SMTP_PORT || 587),
     secure: String(process.env.SMTP_SECURE || "false") === "true",
     auth: process.env.SMTP_USER
